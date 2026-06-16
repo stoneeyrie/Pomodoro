@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=Syne:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e10;
+    --surface: #16161a;
+    --ring-bg: #1e1e24;
+    --accent: #4ade80;
+    --accent2: #f97316;
+    --text: #f0ede6;
+    --muted: #5a5870;
+    --radius: 220px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    overflow: hidden;
+  }
+
+  /* Subtle grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--muted);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── Circle Timer ── */
+  .timer-wrap {
+    position: relative;
+    width: calc(var(--radius) * 2);
+    height: calc(var(--radius) * 2);
+    z-index: 1;
+  }
+
+  svg.ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 10;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s ease;
+  }
+
+  .ring-progress.warning {
+    stroke: var(--accent2);
+  }
+
+  .timer-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .time-display {
+    font-family: 'Outfit', sans-serif;
+    font-size: 72px;
+    font-weight: 200;
+    letter-spacing: -2px;
+    line-height: 1;
+    color: var(--text);
+    transition: color 0.4s;
+  }
+
+  .time-display.warning { color: var(--accent2); }
+
+  .phase-label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    z-index: 1;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .btn {
+    background: none;
+    border: 1px solid var(--muted);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 10px 24px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 2px;
+  }
+
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 500;
+    padding: 12px 40px;
+  }
+
+  .btn.primary:hover {
+    background: #22c55e;
+    border-color: #22c55e;
+    color: var(--bg);
+  }
+
+  .btn.primary.running {
+    background: none;
+    color: var(--accent);
+  }
+
+  /* ── Time Settings ── */
+  .settings {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+
+  .setting-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .setting-label {
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .setting-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid #2a2a34;
+    padding: 6px 10px;
+    border-radius: 2px;
+    background: var(--surface);
+  }
+
+  .setting-input-wrap:focus-within {
+    border-color: var(--accent);
+  }
+
+  .stepper {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    cursor: pointer;
+    line-height: 1;
+    width: 16px;
+    text-align: center;
+    transition: color 0.15s;
+    padding: 0;
+  }
+
+  .stepper:hover { color: var(--accent); }
+
+  .num-input {
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 18px;
+    width: 36px;
+    text-align: center;
+    outline: none;
+    -moz-appearance: textfield;
+  }
+
+  .num-input::-webkit-outer-spin-button,
+  .num-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .sep { color: var(--muted); font-size: 10px; }
+
+  /* ── Pulse when running ── */
+  @keyframes subtlePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .running .phase-label { animation: subtlePulse 2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<h1>Pomodoro</h1>
+
+<div class="timer-wrap" id="timerWrap">
+  <svg class="ring" viewBox="0 0 440 440">
+    <circle class="ring-bg" cx="220" cy="220" r="200"/>
+    <circle class="ring-progress" id="ringProgress" cx="220" cy="220" r="200"/>
+  </svg>
+  <div class="timer-center">
+    <div class="time-display" id="timeDisplay">25:00</div>
+    <div class="phase-label" id="phaseLabel">Fokus</div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="btn-row">
+    <button class="btn" id="resetBtn" onclick="resetTimer()">↺ Reset</button>
+    <button class="btn primary" id="startBtn" onclick="toggleTimer()">Start</button>
+  </div>
+
+  <div class="settings">
+    <div class="setting-item">
+      <span class="setting-label">Fokus (min)</span>
+      <div class="setting-input-wrap">
+        <button class="stepper" onclick="adjustVal('work', -1)">−</button>
+        <input class="num-input" type="number" id="workInput" value="25" min="1" max="99" onchange="onInputChange('work')">
+        <button class="stepper" onclick="adjustVal('work', 1)">+</button>
+      </div>
+    </div>
+
+    <span class="sep">·</span>
+
+    <div class="setting-item">
+      <span class="setting-label">Pause (min)</span>
+      <div class="setting-input-wrap">
+        <button class="stepper" onclick="adjustVal('break', -1)">−</button>
+        <input class="num-input" type="number" id="breakInput" value="5" min="1" max="99" onchange="onInputChange('break')">
+        <button class="stepper" onclick="adjustVal('break', 1)">+</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const CIRCUMFERENCE = 2 * Math.PI * 200; // r=200
+  const ring = document.getElementById('ringProgress');
+  const display = document.getElementById('timeDisplay');
+  const phaseLabel = document.getElementById('phaseLabel');
+  const startBtn = document.getElementById('startBtn');
+  const timerWrap = document.getElementById('timerWrap');
+
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = 0;
+
+  let isWork = true;
+  let running = false;
+  let interval = null;
+  let totalSeconds = 0;
+  let remaining = 0;
+
+  function getWorkSec() { return parseInt(document.getElementById('workInput').value || 25) * 60; }
+  function getBreakSec() { return parseInt(document.getElementById('breakInput').value || 5) * 60; }
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }
+
+  function updateRing(rem, total) {
+    const frac = total > 0 ? rem / total : 1;
+    const offset = CIRCUMFERENCE * frac;
+    ring.style.strokeDashoffset = offset;
+
+    const warning = rem <= 60 && rem > 0;
+    ring.classList.toggle('warning', warning);
+    display.classList.toggle('warning', warning);
+  }
+
+  function tick() {
+    if (remaining <= 0) {
+      clearInterval(interval);
+      running = false;
+      startBtn.textContent = 'Start';
+      startBtn.classList.remove('running');
+      timerWrap.classList.remove('running');
+
+      // Auto-switch phase
+      isWork = !isWork;
+      totalSeconds = isWork ? getWorkSec() : getBreakSec();
+      remaining = totalSeconds;
+      phaseLabel.textContent = isWork ? 'Fokus' : 'Pause';
+      display.textContent = formatTime(remaining);
+      updateRing(remaining, totalSeconds);
+
+      // Notify
+      if (Notification.permission === 'granted') {
+        new Notification(isWork ? '☕ Pause vorbei!' : '🍅 Zeit zum Fokussieren!');
+      }
+      return;
+    }
+    remaining--;
+    display.textContent = formatTime(remaining);
+    updateRing(remaining, totalSeconds);
+  }
+
+  function toggleTimer() {
+    if (!running) {
+      if (remaining === 0) {
+        isWork = true;
+        totalSeconds = getWorkSec();
+        remaining = totalSeconds;
+        phaseLabel.textContent = 'Fokus';
+      }
+      running = true;
+      startBtn.textContent = 'Pause';
+      startBtn.classList.add('running');
+      timerWrap.classList.add('running');
+      interval = setInterval(tick, 1000);
+      if (Notification.permission === 'default') Notification.requestPermission();
+    } else {
+      clearInterval(interval);
+      running = false;
+      startBtn.textContent = 'Weiter';
+      startBtn.classList.remove('running');
+      timerWrap.classList.remove('running');
+    }
+  }
+
+  function resetTimer() {
+    clearInterval(interval);
+    running = false;
+    isWork = true;
+    startBtn.textContent = 'Start';
+    startBtn.classList.remove('running');
+    timerWrap.classList.remove('running');
+    totalSeconds = getWorkSec();
+    remaining = totalSeconds;
+    phaseLabel.textContent = 'Fokus';
+    display.textContent = formatTime(remaining);
+    display.classList.remove('warning');
+    ring.classList.remove('warning');
+    updateRing(remaining, totalSeconds);
+  }
+
+  function adjustVal(type, delta) {
+    const inp = document.getElementById(type === 'work' ? 'workInput' : 'breakInput');
+    let v = parseInt(inp.value) + delta;
+    v = Math.max(1, Math.min(99, v));
+    inp.value = v;
+    if (!running) resetTimer();
+  }
+
+  function onInputChange(type) {
+    if (!running) resetTimer();
+  }
+
+  // Init
+  totalSeconds = getWorkSec();
+  remaining = totalSeconds;
+  display.textContent = formatTime(remaining);
+  updateRing(remaining, totalSeconds);
+</script>
+</body>
+</html>
